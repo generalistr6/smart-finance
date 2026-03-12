@@ -85,4 +85,69 @@ def get_asset_metadata(ticker: str) -> dict:
 		"resolved_ticker": ticker
 	}
 
+@cached(cache)
+def get_batch_prices(ticker_market_pairs: list) -> dict:
+	"""
+	ticker_market_pairs: List of tuples (ticker, market)
+	Returns dict {ticker: price}
+	"""
+	results = {}
+	yf_tickers = []
+	crypto_tickers = []
+
+	for ticker, market in ticker_market_pairs:
+		if market == 'US':
+			yf_tickers.append(ticker)
+		elif market == 'KR':
+			if not ticker.endswith(".KS") and not ticker.endswith(".KQ"):
+				yf_tickers.append(f"{ticker}.KS")
+			else:
+				yf_tickers.append(ticker)
+		elif market == 'ETC' or market == 'CRYPTO':
+			crypto_tickers.append(ticker)
+		else:
+			results[ticker] = 0.0
+
+	# Fetch YFinance prices in batch
+	if yf_tickers:
+		try:
+			data = yf.download(yf_tickers, period="1d", interval="1m", progress=False)
+			if not data.empty:
+				# If only one ticker, yf.download structure is different
+				if len(yf_tickers) == 1:
+					price = data['Close'].iloc[-1]
+					results[yf_tickers[0]] = float(price)
+				else:
+					for ticker in yf_tickers:
+						try:
+							price = data['Close'][ticker].iloc[-1]
+							results[ticker] = float(price)
+						except:
+							results[ticker] = 0.0
+		except Exception as e:
+			print(f"Batch YF error: {e}")
+
+	# Fetch Crypto prices in batch
+	if crypto_tickers:
+		try:
+			prices = pyupbit.get_current_price(crypto_tickers)
+			if isinstance(prices, dict):
+				for ticker, price in prices.items():
+					results[ticker] = float(price)
+			elif len(crypto_tickers) == 1:
+				results[crypto_tickers[0]] = float(prices)
+		except Exception as e:
+			print(f"Batch Crypto error: {e}")
+
+	# Ensure all original tickers have a result (mapping back correctly for KR tickers with .KS suffix)
+	final_results = {}
+	for ticker, market in ticker_market_pairs:
+		lookup_key = ticker
+		if market == 'KR' and not ticker.endswith(".KS") and not ticker.endswith(".KQ"):
+			lookup_key = f"{ticker}.KS"
+		
+		final_results[ticker] = results.get(lookup_key, 0.0)
+
+	return final_results
+
 

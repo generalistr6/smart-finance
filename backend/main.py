@@ -34,17 +34,18 @@ import api_services
 @app.get("/api/portfolio", response_model=List[schemas.PortfolioItemWithPrice])
 def get_portfolio(db: Session = Depends(get_db)):
 	items = db.query(models.PortfolioItem).all()
+	
+	# Group tickers for batch fetching
+	ticker_market_pairs = [(item.ticker, item.market) for item in items]
+	current_prices = api_services.get_batch_prices(ticker_market_pairs)
+	
 	result = []
 	for item in items:
-		# Fetch real-time price based on market
-		if item.market == 'US':
-			current_price = api_services.get_us_stock_price(item.ticker)
-		elif item.market == 'KR':
-			current_price = api_services.get_kr_stock_price(item.ticker)
-		elif item.market == 'ETC' or item.market == 'CRYPTO':
-			current_price = api_services.get_crypto_price(item.ticker)
-		else:
-			current_price = item.avg_price  # fallback
+		current_price = current_prices.get(item.ticker, 0.0)
+
+		# If price couldn't be fetched, fallback to avg_price to avoid 0.0 if that's safer
+		if current_price == 0.0:
+			current_price = item.avg_price
 
 		# Calculations
 		current_value = item.quantity * current_price
@@ -151,8 +152,12 @@ def get_tax_simulation(db: Session = Depends(get_db)):
 	details = []
 	fx_rate = api_services.get_usd_krw_rate()
 	
+	# Batch fetch US prices
+	ticker_market_pairs = [(item.ticker, 'US') for item in items]
+	current_prices = api_services.get_batch_prices(ticker_market_pairs)
+
 	for item in items:
-		current_price = api_services.get_us_stock_price(item.ticker)
+		current_price = current_prices.get(item.ticker, 0.0)
 		profit_usd = (current_price - item.avg_price) * item.quantity
 		profit_krw = profit_usd * fx_rate
 		total_profit += profit_krw
@@ -184,19 +189,16 @@ def get_rebalancing_data(db: Session = Depends(get_db)):
 	
 	fx_rate = api_services.get_usd_krw_rate()
 	
+	# Batch fetch all prices
+	ticker_market_pairs = [(item.ticker, item.market) for item in items]
+	current_prices = api_services.get_batch_prices(ticker_market_pairs)
+
 	for item in items:
-		# Calculate current price based on market
+		current_price = current_prices.get(item.ticker, 0.0)
 		if item.market == 'US':
-			current_price = api_services.get_us_stock_price(item.ticker)
 			value_krw = current_price * item.quantity * fx_rate
-		elif item.market == 'KR':
-			current_price = api_services.get_kr_stock_price(item.ticker)
-			value_krw = current_price * item.quantity
-		elif item.market == 'ETC' or item.market == 'CRYPTO':
-			current_price = api_services.get_crypto_price(item.ticker)
-			value_krw = current_price * item.quantity 
 		else:
-			value_krw = item.avg_price * item.quantity
+			value_krw = current_price * item.quantity
 		
 		if item.category == 'Stable':
 			stable_value += value_krw

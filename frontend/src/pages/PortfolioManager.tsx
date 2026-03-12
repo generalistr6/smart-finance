@@ -181,7 +181,7 @@ export const PortfolioManager: React.FC = () => {
                 <Button type="primary" icon={<PlusOutlined />} onClick={showAddModal}>Add Item</Button>
             </div>
 
-            <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} bordered={false}>
+            <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} variant="borderless">
                 <Table
                     dataSource={data}
                     columns={columns}

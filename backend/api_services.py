@@ -85,7 +85,6 @@ def get_asset_metadata(ticker: str) -> dict:
 		"resolved_ticker": ticker
 	}
 
-@cached(cache)
 def get_batch_prices(ticker_market_pairs: list) -> dict:
 	"""
 	ticker_market_pairs: List of tuples (ticker, market)

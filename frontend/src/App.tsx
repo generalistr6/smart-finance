@@ -1,6 +1,6 @@
 import React from 'react';
 import { ProLayout } from '@ant-design/pro-components';
-import { ConfigProvider, InputNumber, theme } from 'antd';
+import { ConfigProvider, InputNumber, theme, App as AntApp } from 'antd';
 import koKR from 'antd/locale/ko_KR';
 import { PieChartOutlined, LineChartOutlined, DollarOutlined, GlobalOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
@@ -69,9 +69,11 @@ const LayoutWrapper = () => {
 const App: React.FC = () => {
   return (
     <ConfigProvider locale={koKR} theme={{ algorithm: theme.darkAlgorithm, token: { colorBgLayout: '#141414' } }}>
-      <BrowserRouter>
-        <LayoutWrapper />
-      </BrowserRouter>
+      <AntApp>
+        <BrowserRouter>
+          <LayoutWrapper />
+        </BrowserRouter>
+      </AntApp>
     </ConfigProvider>
   );
 };

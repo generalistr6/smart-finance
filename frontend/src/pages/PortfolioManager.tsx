@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Typography, Table, Button, Modal, Form, Input, Select, InputNumber, Space, message } from 'antd';
+import { Table, Button, Modal, Form, Input, InputNumber, Space, Typography, Card, Select, App } from 'antd';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { EditOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { apiClient } from '../api/client';
@@ -10,6 +10,7 @@ const { Option } = Select;
 
 export const PortfolioManager: React.FC = () => {
     const queryClient = useQueryClient();
+    const { message: msg } = App.useApp();
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
     const [options, setOptions] = useState<{ value: string; label: string }[]>([]);
@@ -60,15 +61,14 @@ export const PortfolioManager: React.FC = () => {
             return await apiClient.post('/portfolio', newItem);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['portfolio_all'] });
-            message.success('Item added successfully');
+            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            msg.success('Stock added to portfolio');
             setIsModalVisible(false);
             setEditingId(null);
             form.resetFields();
         },
         onError: (error: any) => {
-            const errorMsg = error.response?.data?.detail || 'Failed to add item';
-            message.error(errorMsg);
+            msg.error(error.response?.data?.detail || 'Failed to add stock');
         }
     });
 
@@ -77,15 +77,14 @@ export const PortfolioManager: React.FC = () => {
             return await apiClient.put(`/portfolio/${id}`, updatedItem);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['portfolio_all'] });
-            message.success('Item updated successfully');
+            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            msg.success('Portfolio updated');
             setIsModalVisible(false);
             setEditingId(null);
             form.resetFields();
         },
         onError: (error: any) => {
-            const errorMsg = error.response?.data?.detail || 'Failed to update item';
-            message.error(errorMsg);
+            msg.error(error.response?.data?.detail || 'Failed to update portfolio');
         }
     });
 
@@ -94,9 +93,12 @@ export const PortfolioManager: React.FC = () => {
             return await apiClient.delete(`/portfolio/${id}`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['portfolio_all'] });
-            message.success('Item deleted successfully');
+            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            msg.success('Item deleted');
         },
+        onError: () => {
+            msg.error('Failed to delete item');
+        }
     });
 
     const showAddModal = () => {
@@ -183,7 +185,7 @@ export const PortfolioManager: React.FC = () => {
 
             <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} variant="borderless">
                 <Table
-                    dataSource={data}
+                    dataSource={data?.items || []}
                     columns={columns}
                     rowKey="id"
                     loading={isLoading}

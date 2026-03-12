@@ -74,7 +74,7 @@ def get_asset_metadata(ticker: str) -> dict:
 			
 			# Dividend Yield
 			if 'dividendYield' in info and info['dividendYield'] is not None:
-				yield_pct = float(info['dividendYield']) * 100
+				yield_pct = float(info['dividendYield'])
 	except Exception as e:
 		print(f"Error fetching metadata for {ticker}: {e}")
 

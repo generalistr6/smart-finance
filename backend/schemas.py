@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List
 
 class PortfolioItemBase(BaseModel):
 	ticker: str
@@ -25,4 +25,8 @@ class PortfolioItemWithPrice(PortfolioItem):
 	current_value: float # quantity * current_price
 	profit_loss: float   # (current_price - avg_price) * quantity
 	profit_loss_rate: float # (current_price / avg_price - 1) * 100
+
+class PortfolioResponse(BaseModel):
+	items: List[PortfolioItemWithPrice]
+	fx_rate: float
 

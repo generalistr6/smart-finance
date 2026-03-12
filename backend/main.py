@@ -1,3 +1,4 @@
+import math
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -11,6 +12,12 @@ from database import engine, get_db
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Smart-Finance API", version="0.1.0")
+
+# helper to ensure JSON compatibility
+def sanitize_float(value):
+	if value is None or not math.isfinite(value):
+		return 0.0
+	return float(value)
 
 # Configure CORS
 app.add_middleware(
@@ -31,19 +38,20 @@ def health_check():
 
 import api_services
 
-@app.get("/api/portfolio", response_model=List[schemas.PortfolioItemWithPrice])
+@app.get("/api/portfolio", response_model=schemas.PortfolioResponse)
 def get_portfolio(db: Session = Depends(get_db)):
 	items = db.query(models.PortfolioItem).all()
 	
 	# Group tickers for batch fetching
 	ticker_market_pairs = [(item.ticker, item.market) for item in items]
 	current_prices = api_services.get_batch_prices(ticker_market_pairs)
+	fx_rate = api_services.get_usd_krw_rate()
 	
-	result = []
+	result_items = []
 	for item in items:
 		current_price = current_prices.get(item.ticker, 0.0)
 
-		# If price couldn't be fetched, fallback to avg_price to avoid 0.0 if that's safer
+		# If price couldn't be fetched, fallback to avg_price
 		if current_price == 0.0:
 			current_price = item.avg_price
 
@@ -53,12 +61,16 @@ def get_portfolio(db: Session = Depends(get_db)):
 		profit_loss_rate = ((current_price / item.avg_price) - 1) * 100 if item.avg_price > 0 else 0
 
 		item_dict = {column.name: getattr(item, column.name) for column in item.__table__.columns}
-		item_dict['current_price'] = current_price
-		item_dict['current_value'] = current_value
-		item_dict['profit_loss'] = profit_loss
-		item_dict['profit_loss_rate'] = profit_loss_rate
-		result.append(schemas.PortfolioItemWithPrice(**item_dict))
-	return result
+		item_dict['current_price'] = sanitize_float(current_price)
+		item_dict['current_value'] = sanitize_float(current_value)
+		item_dict['profit_loss'] = sanitize_float(profit_loss)
+		item_dict['profit_loss_rate'] = sanitize_float(profit_loss_rate)
+		result_items.append(schemas.PortfolioItemWithPrice(**item_dict))
+	
+	return {
+		"items": result_items,
+		"fx_rate": fx_rate
+	}
 
 @app.post("/api/portfolio", response_model=schemas.PortfolioItem)
 def create_portfolio_item(item: schemas.PortfolioItemCreate, db: Session = Depends(get_db)):
@@ -173,11 +185,11 @@ def get_tax_simulation(db: Session = Depends(get_db)):
 	estimated_tax = taxable_profit * 0.22 # 22% tax rate
 	
 	return {
-		"total_profit_krw": total_profit,
+		"total_profit_krw": sanitize_float(total_profit),
 		"deduction": deduction,
-		"taxable_profit_krw": taxable_profit,
-		"estimated_tax_krw": estimated_tax,
-		"fx_rate": fx_rate,
+		"taxable_profit_krw": sanitize_float(taxable_profit),
+		"estimated_tax_krw": sanitize_float(estimated_tax),
+		"fx_rate": sanitize_float(fx_rate),
 		"details": details
 	}
 
@@ -207,10 +219,10 @@ def get_rebalancing_data(db: Session = Depends(get_db)):
 			
 	total = stable_value + aggressive_value
 	return {
-		"total_value_krw": total,
-		"stable_value": stable_value,
-		"aggressive_value": aggressive_value,
-		"stable_ratio": (stable_value / total * 100) if total > 0 else 0,
-		"aggressive_ratio": (aggressive_value / total * 100) if total > 0 else 0
+		"total_value_krw": sanitize_float(total),
+		"stable_value": sanitize_float(stable_value),
+		"aggressive_value": sanitize_float(aggressive_value),
+		"stable_ratio": sanitize_float(stable_value / total * 100) if total > 0 else 0,
+		"aggressive_ratio": sanitize_float(aggressive_value / total * 100) if total > 0 else 0
 	}
 

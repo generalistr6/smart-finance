@@ -36,7 +36,7 @@ export const GrowthTracker: React.FC = () => {
         <div style={{ padding: 24 }}>
             <Title level={2} style={{ color: 'white' }}>Growth Tracker (Ten-Bagger Roadmap)</Title>
             <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} bordered={false}>
-                <Table dataSource={data} columns={columns} rowKey="id" pagination={false} />
+                <Table dataSource={data?.items || []} columns={columns} rowKey="id" pagination={false} />
             </Card>
         </div>
     );

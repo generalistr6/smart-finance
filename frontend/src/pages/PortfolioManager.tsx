@@ -4,12 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { EditOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { apiClient } from '../api/client';
 import { v4 as uuidv4 } from 'uuid';
+import { useAppStore } from '../store/useAppStore';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 const { Option } = Select;
 
 export const PortfolioManager: React.FC = () => {
     const queryClient = useQueryClient();
+    const { currency } = useAppStore();
     const { message: msg } = App.useApp();
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
@@ -18,6 +20,62 @@ export const PortfolioManager: React.FC = () => {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [form] = Form.useForm();
 
+    const { data, isLoading } = useQuery({
+        queryKey: ['portfolio_all'],
+        queryFn: async () => {
+            const response = await apiClient.get('/portfolio');
+            return response.data;
+        },
+    });
+
+    const fxRate = data?.fx_rate || 1400;
+
+    const formatPrice = (price: number, market: string) => {
+        if (currency === 'KRW') {
+            const krwVal = market === 'US' ? price * fxRate : price;
+            return `₩${Math.round(krwVal).toLocaleString()}`;
+        } else {
+            const usdVal = market === 'KR' ? price / fxRate : price;
+            return `$${usdVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+    };
+
+    const columns = [
+        { title: 'Ticker', dataIndex: 'ticker', key: 'ticker', render: (text: string) => <Text style={{ color: 'white' }}>{text}</Text> },
+        { title: 'Name', dataIndex: 'name', key: 'name', render: (text: string) => <Text style={{ color: 'rgba(255,255,255,0.65)' }}>{text}</Text> },
+        { title: 'Market', dataIndex: 'market', key: 'market' },
+        { title: 'Category', dataIndex: 'category', key: 'category' },
+        {
+            title: 'Quantity',
+            dataIndex: 'quantity',
+            key: 'quantity',
+            render: (val: number) => <Text style={{ color: 'white' }}>{val.toLocaleString('en-US', { maximumFractionDigits: 4 })}</Text>
+        },
+        {
+            title: 'Avg Price',
+            dataIndex: 'avg_price',
+            key: 'avg_price',
+            render: (val: number, record: any) => <Text style={{ color: '#faad14' }}>{formatPrice(val, record.market)}</Text>
+        },
+        {
+            title: 'Target Price',
+            dataIndex: 'target_price',
+            key: 'target_price',
+            render: (val: number, record: any) => <Text style={{ color: '#52c41a' }}>{formatPrice(val, record.market)}</Text>
+        },
+        {
+            title: 'Action',
+            key: 'action',
+            render: (_: any, record: any) => (
+                <Space>
+                    <Button type="text" icon={<EditOutlined />} onClick={() => showEditModal(record)} />
+                    <Button danger type="text" icon={<DeleteOutlined />} onClick={() => deleteMutation.mutate(record.id)} />
+                </Space>
+            ),
+        },
+    ];
+
+    // ... (rest of mutations and handlers remain the same)
     const handleTickerChange = (value: string) => {
         if (!value) return;
         let market = 'US';
@@ -48,20 +106,12 @@ export const PortfolioManager: React.FC = () => {
         }
     };
 
-    const { data, isLoading } = useQuery({
-        queryKey: ['portfolio_all'],
-        queryFn: async () => {
-            const response = await apiClient.get('/portfolio');
-            return response.data;
-        },
-    });
-
     const addMutation = useMutation({
         mutationFn: async (newItem: any) => {
             return await apiClient.post('/portfolio', newItem);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            queryClient.invalidateQueries({ queryKey: ['portfolio_all'] });
             msg.success('Stock added to portfolio');
             setIsModalVisible(false);
             setEditingId(null);
@@ -77,7 +127,7 @@ export const PortfolioManager: React.FC = () => {
             return await apiClient.put(`/portfolio/${id}`, updatedItem);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            queryClient.invalidateQueries({ queryKey: ['portfolio_all'] });
             msg.success('Portfolio updated');
             setIsModalVisible(false);
             setEditingId(null);
@@ -93,7 +143,7 @@ export const PortfolioManager: React.FC = () => {
             return await apiClient.delete(`/portfolio/${id}`);
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['portfolio'] });
+            queryClient.invalidateQueries({ queryKey: ['portfolio_all'] });
             msg.success('Item deleted');
         },
         onError: () => {
@@ -141,41 +191,6 @@ export const PortfolioManager: React.FC = () => {
         });
     };
 
-    const columns = [
-        { title: 'Ticker', dataIndex: 'ticker', key: 'ticker' },
-        { title: 'Name', dataIndex: 'name', key: 'name' },
-        { title: 'Market', dataIndex: 'market', key: 'market' },
-        { title: 'Category', dataIndex: 'category', key: 'category' },
-        {
-            title: 'Quantity',
-            dataIndex: 'quantity',
-            key: 'quantity',
-            render: (val: number) => val.toLocaleString('en-US', { maximumFractionDigits: 4 })
-        },
-        {
-            title: 'Avg Price',
-            dataIndex: 'avg_price',
-            key: 'avg_price',
-            render: (val: number, record: any) => `${record.market === 'US' ? '$' : '₩'}${val.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-        },
-        {
-            title: 'Target Price',
-            dataIndex: 'target_price',
-            key: 'target_price',
-            render: (val: number, record: any) => `${record.market === 'US' ? '$' : '₩'}${val.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-        },
-        {
-            title: 'Action',
-            key: 'action',
-            render: (_: any, record: any) => (
-                <Space>
-                    <Button type="text" icon={<EditOutlined />} onClick={() => showEditModal(record)} />
-                    <Button danger type="text" icon={<DeleteOutlined />} onClick={() => deleteMutation.mutate(record.id)} />
-                </Space>
-            ),
-        },
-    ];
-
     return (
         <div style={{ padding: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
@@ -190,6 +205,7 @@ export const PortfolioManager: React.FC = () => {
                     rowKey="id"
                     loading={isLoading}
                     pagination={{ pageSize: 10 }}
+                    style={{ backgroundColor: 'transparent' }}
                 />
             </Card>
 
@@ -212,7 +228,6 @@ export const PortfolioManager: React.FC = () => {
                             options={options}
                         />
                     </Form.Item>
-                    {/* Hiding Auto-fillable fields from User to simplify UI per user request */}
                     <div style={{ display: 'none' }}>
                         <Form.Item name="name"><Input /></Form.Item>
                         <Form.Item name="market"><Input /></Form.Item>

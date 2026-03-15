@@ -3,20 +3,24 @@ import { Card, Typography, Row, Col, Statistic } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { Pie } from '@ant-design/charts';
 import { apiClient } from '../api/client';
+import { useAppStore } from '../store/useAppStore';
 
 const { Title } = Typography;
 
 export const Rebalancing: React.FC = () => {
+    const { currency } = useAppStore();
     const { data, isLoading } = useQuery({
         queryKey: ['rebalancing'],
         queryFn: async () => {
             const response = await apiClient.get('/rebalancing');
             return response.data;
         },
-        refetchInterval: 60000, // 1 min polling
+        refetchInterval: 60000,
     });
 
-    if (isLoading) return <div style={{ color: 'white' }}>Loading...</div>;
+    if (isLoading) return <div style={{ color: 'white', padding: 24 }}>Loading...</div>;
+
+    const fxRate = data.fx_rate || 1400;
 
     const pieData = [
         { type: 'Stable Assets', value: data.stable_value },
@@ -42,23 +46,25 @@ export const Rebalancing: React.FC = () => {
         theme: 'dark',
     };
 
+    const totalValue = currency === 'USD' ? data.total_value_krw / fxRate : data.total_value_krw;
+
     return (
         <div style={{ padding: 24 }}>
             <Title level={2} style={{ color: 'white' }}>Rebalancing & Tax Simulator</Title>
             <Row gutter={16}>
                 <Col span={12}>
-                    <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} bordered={false}>
+                    <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} variant="borderless">
                         <Title level={4} style={{ color: 'white' }}>Current Allocation</Title>
                         <Pie {...config} />
                     </Card>
                 </Col>
                 <Col span={12}>
-                    <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} bordered={false}>
+                    <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} variant="borderless">
                         <Title level={4} style={{ color: 'white' }}>Total Value</Title>
                         <Statistic
-                            value={data.total_value_krw}
-                            prefix="₩"
-                            precision={0}
+                            value={totalValue}
+                            prefix={currency === 'USD' ? '$' : '₩'}
+                            precision={currency === 'USD' ? 2 : 0}
                             valueStyle={{ color: '#fff' }}
                         />
                     </Card>

@@ -170,14 +170,32 @@ def get_tax_simulation(db: Session = Depends(get_db)):
 
 	for item in items:
 		current_price = current_prices.get(item.ticker, 0.0)
-		profit_usd = (current_price - item.avg_price) * item.quantity
-		profit_krw = profit_usd * fx_rate
-		total_profit += profit_krw
+		is_us = item.market == 'US'
+		market_fx = fx_rate if is_us else 1.0
+		
+		# Current value in KRW for table and calculations
+		current_value_krw = current_price * item.quantity * market_fx
+		
+		# profit_usd is price difference in USD for US stocks, or price difference in KRW/FX for KR stocks
+		profit_diff_market = (current_price - item.avg_price) * item.quantity
+		profit_usd = profit_diff_market if is_us else (profit_diff_market / fx_rate)
+		profit_krw = profit_diff_market * fx_rate if is_us else profit_diff_market
+		
+		cost_basis_krw = item.avg_price * item.quantity * market_fx
+		profit_rate = (profit_krw / cost_basis_krw * 100) if cost_basis_krw > 0 else 0
+		
+		# Only US stocks affect capital gains tax (22% rate usually applies to global profit for US residents/investors, 
+		# but the user context is "US Stock Profit Details")
+		if is_us:
+			total_profit += profit_krw
+		
 		details.append({
 			"ticker": item.ticker,
 			"name": item.name,
-			"profit_krw": profit_krw,
-			"profit_usd": profit_usd
+			"profit_krw": sanitize_float(profit_krw),
+			"profit_usd": sanitize_float(profit_usd),
+			"current_value_krw": sanitize_float(current_value_krw),
+			"profit_rate": sanitize_float(profit_rate)
 		})
 	
 	deduction = 2500000 # 2.5 million KRW deduction
@@ -223,6 +241,7 @@ def get_rebalancing_data(db: Session = Depends(get_db)):
 		"stable_value": sanitize_float(stable_value),
 		"aggressive_value": sanitize_float(aggressive_value),
 		"stable_ratio": sanitize_float(stable_value / total * 100) if total > 0 else 0,
-		"aggressive_ratio": sanitize_float(aggressive_value / total * 100) if total > 0 else 0
+		"aggressive_ratio": sanitize_float(aggressive_value / total * 100) if total > 0 else 0,
+		"fx_rate": sanitize_float(fx_rate)
 	}
 

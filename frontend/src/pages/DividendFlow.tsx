@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { Card, Typography, Table, Row, Col, Statistic, Radio, Space } from 'antd';
+import { Card, Typography, Table, Row, Col, Statistic } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
+import { useAppStore } from '../store/useAppStore';
 
 const { Title, Text } = Typography;
 
 export const DividendFlow: React.FC = () => {
-    const [currency, setCurrency] = useState<'USD' | 'KRW'>('USD');
+    const { currency } = useAppStore();
     
     const { data, isLoading } = useQuery({
         queryKey: ['portfolio'],
@@ -85,13 +85,6 @@ export const DividendFlow: React.FC = () => {
         <div style={{ padding: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
                 <Title level={2} style={{ color: 'white', margin: 0 }}>Dividend Flow (Expected)</Title>
-                <Space>
-                    <Text style={{ color: 'rgba(255,255,255,0.65)' }}>Currency:</Text>
-                    <Radio.Group value={currency} onChange={(e) => setCurrency(e.target.value)} buttonStyle="solid">
-                        <Radio.Button value="USD">USD ($)</Radio.Button>
-                        <Radio.Button value="KRW">KRW (₩)</Radio.Button>
-                    </Radio.Group>
-                </Space>
             </div>
 
             <Row gutter={16} style={{ marginBottom: 24 }}>

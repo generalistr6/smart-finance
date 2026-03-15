@@ -1,6 +1,6 @@
 import React from 'react';
 import { ProLayout } from '@ant-design/pro-components';
-import { ConfigProvider, InputNumber, theme, App as AntApp } from 'antd';
+import { ConfigProvider, InputNumber, theme, App as AntApp, Radio, Space } from 'antd';
 import koKR from 'antd/locale/ko_KR';
 import { PieChartOutlined, LineChartOutlined, DollarOutlined, GlobalOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
@@ -17,7 +17,7 @@ import './App.css';
 
 const LayoutWrapper = () => {
   const location = useLocation();
-  const { cashBalance, setCashBalance } = useAppStore();
+  const { cashBalance, setCashBalance, currency, setCurrency } = useAppStore();
 
   return (
     <ProLayout
@@ -41,15 +41,29 @@ const LayoutWrapper = () => {
         ],
       }}
       rightContentRender={() => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 24 }}>
-          <span style={{ color: 'rgba(255,255,255,0.85)' }}>Cash:</span>
-          <InputNumber
-            value={cashBalance}
-            onChange={(val) => setCashBalance(val || 0)}
-            formatter={(value) => `$ ${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-            parser={(value) => value!.replace(/\$\s?|(,*)/g, '') as unknown as number}
-            style={{ width: 150 }}
-          />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, paddingRight: 24 }}>
+          <Space>
+            <span style={{ color: 'rgba(255,255,255,0.85)' }}>Currency:</span>
+            <Radio.Group 
+              value={currency} 
+              onChange={(e) => setCurrency(e.target.value)} 
+              buttonStyle="solid" 
+              size="small"
+            >
+              <Radio.Button value="USD">USD</Radio.Button>
+              <Radio.Button value="KRW">KRW</Radio.Button>
+            </Radio.Group>
+          </Space>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ color: 'rgba(255,255,255,0.85)' }}>Cash:</span>
+            <InputNumber
+              value={cashBalance}
+              onChange={(val) => setCashBalance(val || 0)}
+              formatter={(value) => `$ ${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+              parser={(value) => value!.replace(/\$\s?|(,*)/g, '') as unknown as number}
+              style={{ width: 150 }}
+            />
+          </div>
         </div>
       )}
     >

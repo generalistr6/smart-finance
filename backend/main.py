@@ -230,7 +230,9 @@ def get_rebalancing_data(db: Session = Depends(get_db)):
 		else:
 			value_krw = current_price * item.quantity
 		
-		if item.category == 'Stable':
+		# Ensure category matching is robust (case-insensitive or exact match per model)
+		category_lower = (item.category or "").lower()
+		if category_lower == 'stable':
 			stable_value += value_krw
 		else:
 			aggressive_value += value_krw

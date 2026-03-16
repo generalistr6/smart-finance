@@ -5,10 +5,10 @@ import { Pie } from '@ant-design/charts';
 import { apiClient } from '../api/client';
 import { useAppStore } from '../store/useAppStore';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 export const Rebalancing: React.FC = () => {
-    const { currency } = useAppStore();
+    const { currency, cashBalance } = useAppStore();
     const { data, isLoading } = useQuery({
         queryKey: ['rebalancing'],
         queryFn: async () => {
@@ -20,33 +20,51 @@ export const Rebalancing: React.FC = () => {
 
     if (isLoading) return <div style={{ color: 'white', padding: 24 }}>Loading...</div>;
 
-    const fxRate = data.fx_rate || 1400;
+    const { stable_value = 0, aggressive_value = 0, total_value_krw = 0, fx_rate: dataFxRate = 1400 } = data || {};
+    const fxRate = dataFxRate;
 
     const pieData = [
-        { type: 'Stable Assets', value: data.stable_value },
-        { type: 'Aggressive Assets', value: data.aggressive_value },
+        { type: 'Stable Assets', value: stable_value },
+        { type: 'Aggressive Assets', value: aggressive_value },
     ];
 
-    const config = {
-        appendPadding: 10,
+    const totalValue = (currency === 'USD' ? total_value_krw / fxRate : total_value_krw) + cashBalance;
+
+    const config: any = {
         data: pieData,
         angleField: 'value',
         colorField: 'type',
-        radius: 0.9,
+        radius: 0.8,
         label: {
-            type: 'inner',
-            offset: '-30%',
-            content: ({ percent }: any) => `${(percent * 100).toFixed(0)}%`,
+            text: (d: any) => {
+                const total = stable_value + aggressive_value;
+                if (total <= 0) return '';
+                return `${((d.value / total) * 100).toFixed(0)}%`;
+            },
+            position: 'inside',
             style: {
+                fill: '#fff',
                 fontSize: 14,
                 textAlign: 'center',
+                fontWeight: 'bold',
             },
         },
-        interactions: [{ type: 'element-active' }],
+        legend: {
+            color: {
+                position: 'bottom',
+                alignment: 'center',
+                label: {
+                    style: {
+                        fill: 'rgba(255, 255, 255, 0.65)',
+                    },
+                },
+            },
+        },
+        tooltip: {
+            showMarkers: false,
+        },
         theme: 'dark',
     };
-
-    const totalValue = currency === 'USD' ? data.total_value_krw / fxRate : data.total_value_krw;
 
     return (
         <div style={{ padding: 24 }}>
@@ -55,7 +73,9 @@ export const Rebalancing: React.FC = () => {
                 <Col span={12}>
                     <Card style={{ backgroundColor: '#1f1f1f', borderColor: '#303030' }} variant="borderless">
                         <Title level={4} style={{ color: 'white' }}>Current Allocation</Title>
-                        <Pie {...config} />
+                        <div style={{ height: 400 }}>
+                            <Pie {...config} />
+                        </div>
                     </Card>
                 </Col>
                 <Col span={12}>
@@ -65,8 +85,13 @@ export const Rebalancing: React.FC = () => {
                             value={totalValue}
                             prefix={currency === 'USD' ? '$' : '₩'}
                             precision={currency === 'USD' ? 2 : 0}
-                            valueStyle={{ color: '#fff' }}
+                            valueStyle={{ color: '#52c41a', fontSize: '32px' }}
                         />
+                        <div style={{ marginTop: 16 }}>
+                            <Text style={{ color: 'rgba(255,255,255,0.45)' }}>
+                                Includes Cash Balance: {currency === 'USD' ? '$' : '₩'} {cashBalance.toLocaleString()}
+                            </Text>
+                        </div>
                     </Card>
                 </Col>
             </Row>

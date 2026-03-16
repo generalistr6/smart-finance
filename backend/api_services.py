@@ -110,19 +110,29 @@ def get_batch_prices(ticker_market_pairs: list) -> dict:
 	# Fetch YFinance prices in batch
 	if yf_tickers:
 		try:
-			data = yf.download(yf_tickers, period="1d", interval="1m", progress=False)
+			# Get a slightly wider period to ensure we have at least one data point
+			data = yf.download(yf_tickers, period="5d", interval="1d", progress=False)
 			if not data.empty:
 				# If only one ticker, yf.download structure is different
 				if len(yf_tickers) == 1:
-					price = data['Close'].iloc[-1]
-					results[yf_tickers[0]] = float(price)
+					try:
+						price = data['Close'].iloc[-1]
+						results[yf_tickers[0]] = float(price)
+					except Exception as inner_e:
+						print(f"Single YF price error for {yf_tickers[0]}: {inner_e}")
+						results[yf_tickers[0]] = 0.0
 				else:
 					for ticker in yf_tickers:
 						try:
-							price = data['Close'][ticker].iloc[-1]
+							# Case-insensitive column and multi-index handling
+							col_data = data['Close'][ticker] if ticker in data['Close'].columns else data['Close']
+							price = col_data.iloc[-1]
 							results[ticker] = float(price)
-						except:
+						except Exception as inner_e:
+							print(f"Batch YF price error for {ticker}: {inner_e}")
 							results[ticker] = 0.0
+			else:
+				print(f"YF Download returned empty data for: {yf_tickers}")
 		except Exception as e:
 			print(f"Batch YF error: {e}")
 
